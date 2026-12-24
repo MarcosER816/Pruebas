@@ -139,7 +139,7 @@ class PoseViewModel(application: Application) : AndroidViewModel(application) {
         analysis.setAnalyzer(analysisThread) { image ->
             workingLens = lens
             firstImage.complete(Unit)
-            analyze(image, mirrored = lens.kind == LensKind.FRONT)
+            analyze(image, lens)
         }
 
         val provider = ProcessCameraProvider.awaitInstance(context)
@@ -200,7 +200,7 @@ class PoseViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun analyze(image: ImageProxy, mirrored: Boolean) {
+    private fun analyze(image: ImageProxy, lens: Lens) {
         val upright = image.use { it.toBitmap() }
         val start = SystemClock.uptimeMillis()
         val points = try {
@@ -210,7 +210,12 @@ class PoseViewModel(application: Application) : AndroidViewModel(application) {
             _state.update { it.copy(fatalError = R.string.error_model) }
             return
         }
+        // The lens may have changed while the model worked. Drawing this result over the new
+        // lens's picture would put the skeleton in the wrong place.
+        if (_state.value.selected != lens) return
+
         val now = SystemClock.uptimeMillis()
+        val mirrored = lens.kind == LensKind.FRONT
         _pose.value = points?.let { PoseFrame(it, upright.width, upright.height, mirrored) }
 
         // Wait a moment before saying that the person is gone, so the hint does not flicker.
