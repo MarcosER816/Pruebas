@@ -148,7 +148,9 @@ class PoseViewModel(application: Application) : AndroidViewModel(application) {
         analysis.setAnalyzer(analysisThread) { image ->
             workingLens = lens
             firstImage.complete(Unit)
-            analyze(image, lens)
+            // CameraX lines up the next image as soon as this one is closed. Closing it only after
+            // the model has finished means that the next one is the newest, not one that waited.
+            image.use { analyze(it, lens) }
         }
 
         val provider = ProcessCameraProvider.awaitInstance(context)
@@ -216,7 +218,7 @@ class PoseViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun analyze(image: ImageProxy, lens: Lens) {
-        val upright = image.use { it.toBitmap() }
+        val upright = image.toBitmap()
         val model = _state.value.model
         val start = SystemClock.uptimeMillis()
         val points = try {
