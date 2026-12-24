@@ -22,6 +22,7 @@ import com.google.mediapipe.tasks.vision.poselandmarker.PoseLandmarker
  */
 class PoseTracker(private val context: Context) : AutoCloseable {
     private var landmarker: PoseLandmarker? = null
+    private var model = PoseModel.PRECISE
     private var lastTimestampMs = 0L
 
     var usesGpu = true
@@ -30,10 +31,16 @@ class PoseTracker(private val context: Context) : AutoCloseable {
     /**
      * Returns the person's landmarks, or null if nobody is in view.
      *
-     * @throws RuntimeException if the model works on neither the GPU nor the CPU.
+     * @throws RuntimeException if [model] works on neither the GPU nor the CPU.
      */
-    fun detect(upright: Bitmap): List<PosePoint>? =
-        try {
+    fun detect(upright: Bitmap, model: PoseModel): List<PosePoint>? {
+        if (model != this.model) {
+            close()
+            this.model = model
+            // The GPU may have refused only the other model.
+            usesGpu = true
+        }
+        return try {
             run(upright)
         } catch (e: RuntimeException) {
             if (!usesGpu) throw e
@@ -42,6 +49,7 @@ class PoseTracker(private val context: Context) : AutoCloseable {
             usesGpu = false
             run(upright)
         }
+    }
 
     private fun run(upright: Bitmap): List<PosePoint>? {
         val landmarker = landmarker ?: create().also { landmarker = it }
@@ -49,13 +57,15 @@ class PoseTracker(private val context: Context) : AutoCloseable {
         lastTimestampMs = maxOf(lastTimestampMs + 1, SystemClock.uptimeMillis())
         val result = landmarker.detectForVideo(BitmapImageBuilder(upright).build(), lastTimestampMs)
         return result.landmarks().firstOrNull()?.map { point ->
-            PosePoint(point.x(), point.y(), point.visibility().orElse(0f))
+            // Visibility alone stays high for points outside the picture. Presence covers those.
+            val confidence = minOf(point.visibility().orElse(0f), point.presence().orElse(0f))
+            PosePoint(point.x(), point.y(), confidence)
         }
     }
 
     private fun create(): PoseLandmarker {
         val base = BaseOptions.builder()
-            .setModelAssetPath(MODEL)
+            .setModelAssetPath(model.asset)
             .setDelegate(if (usesGpu) Delegate.GPU else Delegate.CPU)
             .build()
         // VIDEO mode returns each result directly. CameraX already drops the images that arrive
@@ -75,6 +85,5 @@ class PoseTracker(private val context: Context) : AutoCloseable {
 
     private companion object {
         const val TAG = "PoseTracker"
-        const val MODEL = "pose_landmarker_full.task"
     }
 }

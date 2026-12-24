@@ -31,7 +31,9 @@ import com.pruebas.posetracker.camera.LensKind
 import com.pruebas.posetracker.camera.findLenses
 import com.pruebas.posetracker.pose.FrameMeter
 import com.pruebas.posetracker.pose.FrameStats
+import com.pruebas.posetracker.pose.JointGate
 import com.pruebas.posetracker.pose.PoseFrame
+import com.pruebas.posetracker.pose.PoseModel
 import com.pruebas.posetracker.pose.PoseTracker
 import java.util.concurrent.Executors
 import kotlinx.coroutines.CompletableDeferred
@@ -52,6 +54,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 data class UiState(
     val lenses: List<Lens> = emptyList(),
     val selected: Lens? = null,
+    val model: PoseModel = PoseModel.PRECISE,
     val stats: FrameStats? = null,
     val usesGpu: Boolean = true,
     val personInView: Boolean = false,
@@ -72,6 +75,7 @@ class PoseViewModel(application: Application) : AndroidViewModel(application) {
     /** The model must always be used from the thread that created it. */
     private val analysisThread = Executors.newSingleThreadExecutor()
     private val tracker = PoseTracker(application)
+    private val gate = JointGate()
     private val meter = FrameMeter()
     private var lastSeenMs = 0L
 
@@ -99,6 +103,11 @@ class PoseViewModel(application: Application) : AndroidViewModel(application) {
     fun flip() = _state.update { state ->
         val target = if (state.selected?.kind == LensKind.FRONT) LensKind.MAIN else LensKind.FRONT
         state.copy(selected = state.lenses.firstOrNull { it.kind == target } ?: state.selected)
+    }
+
+    fun setModel(model: PoseModel) {
+        _state.update { it.copy(model = model, stats = null) }
+        analysisThread.execute(::startOver)
     }
 
     fun noticeShown() = _state.update { it.copy(notice = null) }
@@ -146,7 +155,7 @@ class PoseViewModel(application: Application) : AndroidViewModel(application) {
         provider.unbindAll()
         _pose.value = null
         _state.update { it.copy(stats = null, personInView = false, fatalError = null) }
-        analysisThread.execute(meter::reset)
+        analysisThread.execute(::startOver)
 
         val camera = try {
             provider.bindToLifecycle(owner, lens.selector, preview, analysis)
@@ -200,11 +209,18 @@ class PoseViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Keeps the speed and the shown joints of one lens or model out of the next one's. */
+    private fun startOver() {
+        meter.reset()
+        gate.reset()
+    }
+
     private fun analyze(image: ImageProxy, lens: Lens) {
         val upright = image.use { it.toBitmap() }
+        val model = _state.value.model
         val start = SystemClock.uptimeMillis()
         val points = try {
-            tracker.detect(upright)
+            tracker.detect(upright, model)
         } catch (e: RuntimeException) {
             Log.e(TAG, "The pose model failed", e)
             _state.update { it.copy(fatalError = R.string.error_model) }
@@ -216,7 +232,8 @@ class PoseViewModel(application: Application) : AndroidViewModel(application) {
 
         val now = SystemClock.uptimeMillis()
         val mirrored = lens.kind == LensKind.FRONT
-        _pose.value = points?.let { PoseFrame(it, upright.width, upright.height, mirrored) }
+        if (points == null) gate.reset()
+        _pose.value = points?.let { PoseFrame(it, gate.update(it), upright.width, upright.height, mirrored) }
 
         // Wait a moment before saying that the person is gone, so the hint does not flicker.
         if (points != null) lastSeenMs = now

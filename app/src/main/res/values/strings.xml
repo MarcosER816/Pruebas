@@ -16,6 +16,7 @@
     <string name="switch_to_front">Switch to front camera</string>
     <string name="switch_to_rear">Switch to rear camera</string>
 
+    <string name="model_precise">Precise</string>
     <string name="stats">%1$d fps · %2$d ms · %3$s</string>
     <string name="hint_no_person">Step back until your whole body is in view</string>
     <string name="hint_starting">Starting…</string>

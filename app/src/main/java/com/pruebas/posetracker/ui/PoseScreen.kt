@@ -43,6 +43,7 @@ import com.pruebas.posetracker.UiState
 import com.pruebas.posetracker.camera.Lens
 import com.pruebas.posetracker.camera.LensKind
 import com.pruebas.posetracker.pose.FrameStats
+import com.pruebas.posetracker.pose.PoseModel
 import com.pruebas.posetracker.ui.theme.Spacing
 
 @Composable
@@ -79,6 +80,7 @@ fun PoseScreen(viewModel: PoseViewModel = viewModel()) {
 
         Box(Modifier.fillMaxSize().safeDrawingPadding().padding(Spacing.m)) {
             state.stats?.let { StatsLabel(it, state.usesGpu, Modifier.align(Alignment.TopStart)) }
+            PreciseChip(state.model, viewModel::setModel, Modifier.align(Alignment.TopEnd))
             state.fatalError?.let { Message(it, Modifier.align(Alignment.Center)) }
             Column(
                 modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
@@ -104,6 +106,21 @@ private fun StatsLabel(stats: FrameStats, usesGpu: Boolean, modifier: Modifier =
             style = MaterialTheme.typography.labelLarge,
         )
     }
+}
+
+/** Lets people trade the surer model for the quicker one if the skeleton falls behind. */
+@Composable
+private fun PreciseChip(model: PoseModel, onChange: (PoseModel) -> Unit, modifier: Modifier = Modifier) {
+    val precise = model == PoseModel.PRECISE
+    FilterChip(
+        selected = precise,
+        onClick = { onChange(if (precise) PoseModel.FAST else PoseModel.PRECISE) },
+        label = { Text(stringResource(R.string.model_precise)) },
+        modifier = modifier,
+        colors = FilterChipDefaults.filterChipColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        ),
+    )
 }
 
 @Composable
