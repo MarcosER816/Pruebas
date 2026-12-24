@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Pose Tracker</string>
+
+    <string name="permission_title">Camera access</string>
+    <string name="permission_body">Pose Tracker needs the camera to find your joints. Video is processed on this phone and is never saved or sent anywhere.</string>
+    <string name="permission_allow">Allow camera</string>
+    <string name="permission_settings">Open settings</string>
+
+    <string name="lens_front">Front</string>
+    <string name="lens_main">Main</string>
+    <string name="lens_ultra_wide">Ultra-wide</string>
+    <string name="lens_telephoto">Telephoto</string>
+    <string name="lens_with_focal">%1$s %2$d mm</string>
+
+    <string name="switch_to_front">Switch to front camera</string>
+    <string name="switch_to_rear">Switch to rear camera</string>
+
+    <string name="stats">%1$d fps · %2$d ms · %3$s</string>
+    <string name="hint_no_person">Step back until your whole body is in view</string>
+    <string name="hint_starting">Starting…</string>
+    <string name="error_no_camera">No camera found on this device</string>
+    <string name="error_lens">This phone does not let apps open that lens</string>
+    <string name="error_camera">The camera could not start. Close other camera apps and try again.</string>
+    <string name="error_model">The pose model could not start on this device</string>
+</resources>
